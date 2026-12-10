@@ -1,0 +1,35 @@
+[project]
+name = "hrv"
+version = "2.0.0"
+description = "Pipeline for loading PPG/ECG recordings, detecting and correcting peaks for HRV analysis."
+readme = "readme.txt"
+requires-python = "==3.13.*"
+dependencies = [
+    "numpy==2.2.5",
+    "scipy==1.15.3",
+    "matplotlib",
+    "pandas",
+    "wfdb",
+    "emd-signal",
+    "torch",
+    "wandb",
+    "ipykernel",
+    "jupyterlab",
+    "neurokit2",
+    "heartpy",
+    "scikit-learn",
+    "pyPPG",
+    "torch-ecg",   # PaPaGei baseline preprocessing
+    "dotmap",      # PaPaGei baseline config
+    "setuptools<81",  # heartpy 1.2.7 imports pkg_resources, removed in setuptools 81
+    "optuna>=5.0.0",
+    "pyside6>=6.12.0",
+]
+
+[tool.uv]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+]
+# Keep the resolver from pinning to a single platform lockfile

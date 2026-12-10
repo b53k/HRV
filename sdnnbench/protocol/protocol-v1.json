@@ -1,0 +1,37 @@
+{
+  "protocol_version": "protocol-v1",
+  "grid": {
+    "rate_hz": 100,
+    "gap_ms": 250,
+    "lab_interpolation": "pchip",
+    "public_interpolation": "cubic_spline",
+    "lab_bandpass_hz": [0.528, 8.0]
+  },
+  "window": {
+    "length_s": 120,
+    "min_coverage": 0.8,
+    "sensitivity_lengths_s": [60],
+    "whole_recording_sensitivity": true
+  },
+  "nn_rule": {
+    "min_ms": 250,
+    "max_ms": 2000,
+    "max_rel_deviation": 0.30,
+    "median_length": 5,
+    "median_edge_mode": "nearest"
+  },
+  "upslope": {
+    "search_ms": 350
+  },
+  "folds": {
+    "n_folds": 5,
+    "seed": 53
+  },
+  "bootstrap": {
+    "n_resamples": 2000,
+    "seed": 0
+  },
+  "calibration": {
+    "type": "affine"
+  }
+}
