@@ -34,15 +34,15 @@
 
 ## 5. Baselines
 
-- [ ] 5.1 Implement the method interface (design D5) and the shared upslope-timing function. Verify the golden test: curated beats re-timed on the upslope, whole records, `ref-v2` without repairs, reproduce lab 4.0, Watch 5.6 and E4 5.4 ms within 0.5 ms (lab was 4.2 on the pre-review ref-v1 inputs).
-- [ ] 5.2 Implement the anchors: predict the training-fold mean, and HR-only regression on Elgendi-upslope mean interval. Verify they run on all six rows and that lab MAE lies within the measured 16–19 ms range.
-- [ ] 5.3 Implement the curated-beat references (as-is and upslope-retimed), labelled human-in-the-loop. Verify the as-is lab MAE is about 12.4 ms under the NN rule on whole records (12.5 on the pre-review ref-v1 inputs).
-- [ ] 5.4 Implement Elgendi with peak and upslope timing, and MSPTDfast v2 with upslope timing at 100 Hz, with pinned NeuroKit2. Verify whole-record lab MAE of about 11.2, 5.5 and 4.3 ms, and that MSPTDfast declares `designed` on BIDMC, CapnoBase and MIMIC PERform.
-- [ ] 5.5 Implement HeartPy (its peaks through the shared NN rule). Verify it runs on all rows and that lab MAE is about 13.9 ms on whole records.
-- [ ] 5.6 Implement the PaPaGei-S probe (vendored weights, CPU load, published preprocessing with the band-pass re-implemented, window-mean embeddings, RidgeCV on lab folds) with `pretrained: [BIDMC, MIMIC PERform]`. Verify the lab MAE is near the measured 16.9 ms and the flags appear on exactly those two rows.
-- [ ] 5.7 Implement the pulse-interval feature regression on Elgendi-upslope beats. Verify it runs under subject-grouped folds and reports per-fold results.
-- [ ] 5.8 Document in `sdnnbench/README.md` how to add a new method (implement the interface, declare `trained_on`, run the harness). Verify by adding a toy method exactly as documented: it appears as a column with its flags and a paired-difference CI against the re-timed curated beats, and is then removed.
-- [ ] 5.9 Produce the baseline table (`protocol-v1`, `ref-v1` or later) for all six rows, raw and calibrated, with the BIDMC row also reported without the five re-anchored records (design risks), and document how to regenerate it. Verify the regeneration command recreates identical numbers.
+- [x] 5.1 Implement the method interface (design D5) and the shared upslope-timing function. Verify the golden test: curated beats re-timed on the upslope, whole records, `ref-v2` without repairs, reproduce lab 4.0, Watch 5.6 and E4 5.4 ms within 0.5 ms (lab was 4.2 on the pre-review ref-v1 inputs).
+- [x] 5.2 Implement the anchors: predict the training-fold mean, and HR-only regression on Elgendi-upslope mean interval. Verify they run on all six rows and that lab MAE lies within the measured 16–19 ms range.
+- [x] 5.3 Implement the curated-beat references (as-is and upslope-retimed), labelled human-in-the-loop. Verify the as-is lab MAE is about 12.4 ms under the NN rule on whole records (12.5 on the pre-review ref-v1 inputs).
+- [x] 5.4 Implement Elgendi with peak and upslope timing, and MSPTDfast v2 with upslope timing at 100 Hz, with pinned NeuroKit2. Verify whole-record lab MAE of about 11.2, 5.5 and 4.3 ms, and that MSPTDfast declares `designed` on BIDMC, CapnoBase and MIMIC PERform.
+- [x] 5.5 Implement HeartPy (its peaks through the shared NN rule). Verify it runs on all rows and that lab MAE is about 13.9 ms on whole records.
+- [x] 5.6 Implement the PaPaGei-S probe (vendored weights, CPU load, published preprocessing with the band-pass re-implemented, window-mean embeddings, RidgeCV on lab folds) with `pretrained: [BIDMC, MIMIC PERform]`. Verify the lab MAE is near the measured 16.9 ms and the flags appear on exactly those two rows.
+- [x] 5.7 Implement the pulse-interval feature regression on Elgendi-upslope beats. Verify it runs under subject-grouped folds and reports per-fold results.
+- [x] 5.8 Document in `sdnnbench/README.md` how to add a new method (implement the interface, declare `trained_on`, run the harness). Verify by adding a toy method exactly as documented: it appears as a column with its flags and a paired-difference CI against the re-timed curated beats, and is then removed.
+- [x] 5.9 Produce the baseline table (`protocol-v1`, `ref-v1` or later) for all six rows, raw and calibrated, with the BIDMC row also reported without the five re-anchored records (design risks), and document how to regenerate it. Verify the regeneration command recreates identical numbers.
 
 ## 6. Integration
 

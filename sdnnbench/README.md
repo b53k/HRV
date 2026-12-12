@@ -360,3 +360,132 @@ coverage, NN rule, grid, folds, bootstrap, calibration) requires:
 
 Results from different protocol or reference versions are therefore never mixed in one
 table.
+
+## Baselines (`sdnnbench.baselines`)
+
+Every baseline is a `Method` (`baselines/interface.py`) run through the harness
+unchanged. `baselines.BASELINES` lists them in column order.
+
+| Column | Module:class | Output | Fitted on lab folds | `trained_on` |
+|---|---|---|---|---|
+| Predict training mean | `anchors:TrainingMean` | SDNN | yes | – |
+| Heart-rate-only regression | `anchors:HeartRateOnly` | SDNN | yes (OLS on the mean Elgendi-upslope interval) | – |
+| Elgendi, peak | `detectors:ElgendiPeak` | beats | no | – |
+| Elgendi, upslope | `detectors:ElgendiUpslope` | beats | no | – |
+| MSPTDfast v2, upslope | `detectors:MSPTDfastUpslope` | beats | no | designed: BIDMC, CapnoBase, MIMIC PERform |
+| HeartPy | `detectors:HeartPy` | beats | no | – |
+| Curated beats, as-is (human-in-the-loop) | `curated:CuratedAsIs` | beats | no | – |
+| Curated beats, upslope (human-in-the-loop) | `curated:CuratedUpslope` | beats | no | – |
+| PaPaGei-S + ridge | `papagei:PaPaGeiS` | SDNN | yes (ridge head) | pretrained: BIDMC, MIMIC PERform |
+| Pulse-interval feature regression | `features:PulseIntervalRegression` | SDNN | yes (ridge) | – |
+
+- **Upslope timing** (`baselines/upslope.py`, `upslope_times`) is defined once and used
+  by every upslope column: the systolic peak is re-found as the grid maximum within
+  60 ms of the beat, and the beat is timed at the maximum of the first derivative in the
+  350 ms before it (protocol `upslope.search_ms`), with parabolic sub-sample refinement.
+  It works on each contiguous stretch of the grid and never searches across a gap.
+- **Detectors** run on the window's 100 Hz grid PPG, on each contiguous stretch of at
+  least 10 s. NeuroKit2 is pinned to 0.2.12 (`detectors.NEUROKIT2_PINNED`); another
+  installed version is refused. MSPTDfast v2 is NeuroKit2 `method="charlton"`.
+  HeartPy returns every peak it detects; the harness's exclusions and NN rule then apply,
+  and HeartPy's own rejection and `sdnn` are not used.
+- **Curated-beat columns** use the hand-curated PPG beats of the recordings they are
+  scored on, so they are labelled human-in-the-loop (`human_in_the_loop = True`, and in
+  the column name). They are reference columns, not ceilings. The upslope column is the
+  bar later methods are compared against (`baselines.BAR`).
+- **Learned columns** are fitted by the harness on four lab folds per lab test fold and
+  on all lab units for the public rows. The ridge heads choose their penalty with
+  subject-grouped inner folds on the training units only.
+- **PaPaGei-S** uses the vendored `external/papagei` model and weights, loaded on the
+  CPU. Its pyPPG band-pass is re-implemented (see `external/DEVIATIONS.md`). Window
+  embeddings are the mean of the window's 10 s segment embeddings.
+- **Calibrated variants** are produced by the harness for every column (affine, fitted on
+  the training units).
+
+### Adding a method
+
+1. Write a class that subclasses `sdnnbench.baselines.interface.Method` (or any class with
+   the same attributes) and set:
+   - `name` (the column name), `version` (change it whenever behaviour changes; include
+     pinned third-party versions) and `citation`;
+   - `trained_on`: `{"designed" | "pretrained" | "trained": [dataset, ...]}` for every
+     row the method was designed or tuned on, pre-trained on or trained on, with names
+     exactly as in `sdnnbench.records.DATASETS`. Leave it `{}` if none. The table flags
+     come only from this;
+   - `trainable = True` if `fit` learns anything (it is then fitted once per fold).
+2. Implement `predict(window)`, returning `BeatTimes(ms)`, `Sdnn(ms)` or `None` to
+   abstain. The window gives `ppg` (uniform grid), `ppg_beats_ms` (curated PPG beats),
+   `regions` (the fixed exclusion list) and its bounds; it never holds the reference.
+   Beat methods can time beats with `sdnnbench.baselines.upslope.upslope_times`.
+3. If `trainable`, implement `fit(train_windows)`; each training window carries
+   `target_sdnn_ms`, and only lab units of the training folds are passed.
+4. Run it through the harness, with a paired difference against the bar:
+
+   ```
+   .venv/bin/python -m sdnnbench.scripts.evaluate \
+       --method mypkg.mymodule:MyMethod --method sdnnbench.baselines.curated:CuratedUpslope \
+       --pair "My method" "Curated beats, upslope (human-in-the-loop)" --out outputs/results/my-run
+   ```
+
+   No harness change is needed: the method gets the same units, exclusions, NN rule,
+   statistics, calibration, paired comparisons and flags as every baseline.
+
+### Baseline table
+
+Regenerate the table (protocol-v1, ref-v2) with the evaluation CLI, then the supplement:
+
+```
+.venv/bin/python -m sdnnbench.scripts.evaluate \
+    --method sdnnbench.baselines.anchors:TrainingMean \
+    --method sdnnbench.baselines.anchors:HeartRateOnly \
+    --method sdnnbench.baselines.detectors:ElgendiPeak \
+    --method sdnnbench.baselines.detectors:ElgendiUpslope \
+    --method sdnnbench.baselines.detectors:MSPTDfastUpslope \
+    --method sdnnbench.baselines.detectors:HeartPy \
+    --method sdnnbench.baselines.curated:CuratedAsIs \
+    --method sdnnbench.baselines.curated:CuratedUpslope \
+    --method sdnnbench.baselines.papagei:PaPaGeiS \
+    --method sdnnbench.baselines.features:PulseIntervalRegression \
+    --pair "Predict training mean" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "Heart-rate-only regression" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "Elgendi, peak" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "Elgendi, upslope" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "MSPTDfast v2, upslope" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "HeartPy" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "Curated beats, as-is (human-in-the-loop)" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "PaPaGei-S + ridge" "Curated beats, upslope (human-in-the-loop)" \
+    --pair "Pulse-interval feature regression" "Curated beats, upslope (human-in-the-loop)" \
+    --out outputs/results/protocol-v1_ref-v2
+.venv/bin/python -m sdnnbench.scripts.baseline_supplement outputs/results/protocol-v1_ref-v2
+```
+
+- `table.md`: every column on all six rows, for 120 s windows (primary), 60 s windows and whole
+  recordings, each raw, calibrated and without the NN rule, with the not-held-out flags
+  and the paired MAE differences of every column against the re-timed curated beats;
+- `supplement.md`: the BIDMC row with and without the five re-anchored records, and lab
+  MAE per test fold.
+
+Every step is deterministic (fixed folds and bootstrap seeds; PaPaGei runs on the CPU), so
+re-running the commands reproduces `cells.csv`, `predictions.csv`, `paired.csv` and the
+supplement exactly; only `run.json`'s `written_utc` changes. A full run takes about
+7 minutes on an Apple-silicon laptop (CPU), 3.5 of them for PaPaGei-S.
+
+### Checks against the exploration numbers
+
+The tasks compared each baseline with the lab MAE measured during exploration (whole
+recordings, NN rule). Those numbers came from older scripts, so they only show that each
+method is implemented as intended. They are not targets: every column is scored under
+the same protocol and reference, so the comparison between columns does not depend on them.
+Three numbers in the package differ from the exploration numbers by 0.5 ms or more. Each
+was investigated with a copy of the old detector pipeline (`reference-scripts/lab_pipelines.py`)
+run on the current lab inputs, changing one setting at a time:
+
+| Column | Exploration | protocol-v1 / ref-v2 | Why |
+|---|---|---|---|
+| HeartPy | about 13.9 | 15.12 | The NN rule. The old scripts dropped intervals under 300 ms; protocol-v1 drops those under 250 ms. HeartPy often detects two peaks per pulse. In long runs of these, the 5-beat local median is itself short, so the 30% check passes them, and 446 false intervals of 250–300 ms survive in 110 recordings (the ECG has one interval in that range; the shortest lab R-R is 292 ms). The old pipeline at 50 Hz with the 300 ms bound gives 13.89; with the 250 ms bound, 14.91. Segmenting at gaps differs slightly between the package and the old script, which accounts for the remaining 0.2 ms. The other detectors produce almost no 250–300 ms intervals, and the bound moves their MAE by about 0.05 ms. |
+| PaPaGei-S + ridge | near 16.9 | 16.40 | Fold assignment. Refitting the same embeddings under 40 random subject-grouped 5-fold splits gives 15.3–16.3 (grouped inner folds) or 15.4–16.8 (plain leave-one-out RidgeCV). The protocol folds are fixed, so the table is reproducible. The band-pass details do not matter on the lab row: without the 20 ms smoothing the result is 16.399, and with a 0.5–8 Hz band 16.396 (lab PPG is already band-passed to 8 Hz). |
+| Elgendi, upslope | about 5.5 | 4.80 | Not reproduced; the script that measured 5.5 was not kept. Each part checks out on its own: Elgendi peaks give 11.24 (expected 11.2), the upslope function passes the golden test (4.03 vs 4.0), and with MSPTDfast it gives 4.44 (expected 4.3). The old pipeline with this upslope timing gives 4.84. No single setting (search window 250–500 ms, 50 or 100 Hz, with or without sub-sample refinement, either NN bound) reproduces both 5.5 for Elgendi and 4.3 for MSPTDfast. |
+
+The upslope search window matters for every upslope column. At 250 ms instead of 350 ms,
+the lab MAE rises from 4.0 to 6.2 (curated beats), 4.8 to 7.2 (Elgendi) and 4.4 to 6.9
+(MSPTDfast).
