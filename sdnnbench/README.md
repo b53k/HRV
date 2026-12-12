@@ -222,3 +222,141 @@ The file holds every evaluation setting:
 `load_protocol()` rejects a file with any setting missing. `protocol.intervals` is the
 one interval path: exclusions, then the NN rule, then SDNN. It is used for references
 and predictions alike.
+
+## Evaluation harness (`sdnnbench.protocol`)
+
+```
+.venv/bin/python -m sdnnbench.scripts.evaluate --method pkg.module:MethodClass [--method ...] \
+    [--reference outputs/references/ref-v2] [--units 120s 60s whole] [--pair A B] [--out DIR]
+```
+
+It writes `outputs/results/<protocol>_<reference>/` by default.
+
+| Module | Role |
+|---|---|
+| `intervals.clean` | The one interval path: exclusions (`src.metrics.compute_rr_intervals`), then the NN rule over the whole series. The harness calls it for the reference and for every prediction, with the same exclusion list and rule. |
+| `windows` | Units: 120 s windows (primary), 60 s windows and whole recordings (sensitivity). |
+| `splits` | Subject-grouped lab folds (`src.splits.grouped_kfold`, protocol seed). Public rows are test-only. |
+| `scoring` | Cell statistics, subject-cluster bootstrap, abstention fallback, affine calibration, paired differences. |
+| `harness.Harness` | Loads a reference version and the records, forms units, runs methods, scores them. |
+| `tables` | `write_results`: the CSV and Markdown output, not-held-out flags, versions and the freeze check. |
+
+**Inputs fixed before any method runs.** The harness reads one reference version: its
+`beats.csv` and `exclusions.csv`. It refuses to start if any curated input changed since
+that build, so the curated PPG beats and the reference always come from the same files.
+
+**Units.**
+
+- Windows are non-overlapping and start at the recording start (0 ms). An interval
+  belongs to a window if both of its beats fall inside it.
+- A window is kept if the retained reference intervals (after exclusions and the NN
+  rule) cover at least 80% of it. A recording with no kept window is counted in
+  `unit_counts.csv`.
+- Whole recordings are a sensitivity unit with no coverage threshold: every recording
+  with a defined reference SDNN is kept, as in the measurements behind the golden
+  numbers. Their coverage is reported against the recording length.
+- The kept set of each unit type depends only on the reference, so it is the same for
+  every method. The harness's reference values equal the reference build's
+  `sdnn_windows.csv` and `sdnn.csv`, and a test checks this.
+
+On ref-v2:
+
+| Row | 120 s kept / formed | Recordings without a kept 120 s window | 60 s kept | Whole |
+|---|---|---|---|---|
+| HRV-Lab | 340 / 756 (47 subjects) | 61 of 401 | 685 | 401 |
+| BIDMC | 186 / 200 | 2 of 50 | 356 | 50 |
+| MIMIC PERform | 317 / 465 | 2 of 93 | 636 | 93 |
+| CapnoBase | 162 / 168 | 0 of 42 | 322 | 42 |
+| GalaxyPPG Watch | 276 / 536 | 41 of 259 | 692 | 259 |
+| GalaxyPPG E4 | 295 / 566 | 46 of 267 | 733 | 267 |
+
+**What a method sees.** `predict(window)` gets a `Window`, which holds:
+
+- dataset, recording, subject, unit and its bounds;
+- `ppg`: the uniform-grid PPG inside the window, built with the protocol's grid rate and
+  interpolation, and band-passed for the lab;
+- `ppg_beats_ms`: the curated PPG beats at their stored times;
+- `regions`: the recording's fixed exclusion list.
+
+It never holds the reference. Training windows passed to `fit` also carry
+`target_sdnn_ms`.
+
+A method returns `BeatTimes`, `Sdnn` or `None` (abstain).
+
+- **`BeatTimes`:** the harness asks for every unit of the recording, kept or not, and
+  concatenates the beats. They then go through `intervals.clean` and into units exactly
+  as the reference beats do. The NN rule's local median therefore sees the same series
+  shape on both sides.
+- **`Sdnn`:** scored on the same units.
+- **`None`, or too few intervals for an SDNN:** an abstention, scored with the
+  training-fold mean. Coverage reports the share of units the method answered.
+
+**Folds and fitting.**
+
+- Each lab subject gets a fold from every lab subject, so the fold does not change
+  between unit types.
+- A method is fitted 6 times: on each set of 4 lab folds (testing on the fifth), then on
+  all lab units (testing on the five public rows).
+- Each fit's training set is checked: lab units only, and no subject in both training
+  and test.
+- The fallback mean and the affine calibration (`ref = a + b·pred`) are fitted on the
+  same training units.
+- A method with `trainable = False` is predicted once and reused.
+
+**Cells.**
+
+- Each cell gives:
+  - MAE with a 95% subject-cluster bootstrap CI (2000 resamples, seed 0);
+  - bias, and limits of agreement (bias ± 1.96 SD);
+  - Pearson r;
+  - the 2.5th and 97.5th percentiles of the differences;
+  - unit and subject counts;
+  - coverage;
+  - the NN-rule removed fraction on each side.
+- Variants:
+  - `raw` (primary);
+  - `calibrated`;
+  - `no NN rule`: SDNN without the rule on both sides, on the same units.
+- `Harness.paired(a, b)` gives MAE(A) − MAE(B) on shared units, with the same bootstrap.
+
+**Flags.** Flags come only from each method's `trained_on`, for example
+`{"designed": ["BIDMC", "CapnoBase", "MIMIC PERform"]}`. The kinds are `designed` †,
+`pretrained` ‡ and `trained` §, and dataset names must match the six row names exactly.
+
+**Outputs.**
+
+| File | Content |
+|---|---|
+| `table.md` | All tables, stating the protocol version and hash, the reference version and the package versions |
+| `cells.csv` | Every statistic, with the flags |
+| `predictions.csv` | Every scored unit |
+| `unit_counts.csv` | Units formed and kept |
+| `paired.csv` | Paired differences |
+| `run.json` | Versions and each method's declarations |
+
+**Known edge case of the pinned NN rule.** On a series of exactly one interval,
+`scipy.ndimage.median_filter` returns 0, so the rule removes that interval. Nothing
+depends on it: one interval has no SDNN and cannot cover 80% of a window.
+
+## Protocol freeze
+
+`protocol-v1` was frozen on 2026-12-10, after the HRV-Lab GUI review (task 3.6).
+`sdnnbench/protocol/frozen.json` records the SHA-256 of its settings, the same hash as
+in the ref-v2 manifest. The git tag `protocol-v1` marks commit e80dfd6, which holds that
+file. A test checks that the file at the tag still has the frozen hash
+(`git show protocol-v1:sdnnbench/protocol/protocol-v1.json`).
+
+**Rule.** A frozen protocol file is never edited. Any change to a setting (unit,
+coverage, NN rule, grid, folds, bootstrap, calibration) requires:
+
+1. a new file `protocol-vN.json` with a new `protocol_version`;
+2. its own entry in `frozen.json`, added when it is frozen.
+
+`write_results` refuses to write results when:
+
+- the loaded settings' hash differs from the frozen hash of their version;
+- the version was never frozen;
+- the results directory already holds results of another protocol or reference version.
+
+Results from different protocol or reference versions are therefore never mixed in one
+table.

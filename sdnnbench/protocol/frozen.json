@@ -1,0 +1,8 @@
+{
+ "protocol-v1": {
+  "sha256": "67ca6f3824405efbd0d9fad30568d297cf5002faa283e34dc95b607216054e31",
+  "frozen": "2026-12-10",
+  "after": "task 3.6 (HRV-Lab GUI review); current reference ref-v2",
+  "git_tag": "protocol-v1"
+ }
+}

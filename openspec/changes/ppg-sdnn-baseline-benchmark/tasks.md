@@ -25,12 +25,12 @@
 
 ## 4. Evaluation harness
 
-- [ ] 4.1 Implement 120 s windowing with 80% reference coverage, plus whole-recording and 60 s sensitivity units. Verify a synthetic test (a 90 s recording yields no 120 s window) and a lab test (counts of kept windows are reported).
-- [ ] 4.2 Implement the shared interval path: exclusions via `src.metrics.compute_rr_intervals`, the NN rule in one function applied to both reference and prediction, and removed fractions recorded. Verify unit tests for rule edge cases and for symmetry (the same function is called on both sides).
-- [ ] 4.3 Implement subject-grouped 5-fold splits with the recorded seed via `src.splits.grouped_kfold`. Verify a test that no subject appears in two folds and that no public-row window can enter a training set.
-- [ ] 4.4 Implement scoring: MAE with subject-cluster bootstrap CI, bias, limits of agreement, r, difference percentiles, counts, coverage, training-fold-mean fallback for abstentions, affine calibration, and paired-difference CIs. Verify against a hand-computed toy example and against the measured lab anchor (predict-the-mean MAE about 18 ms).
-- [ ] 4.5 Implement table output (CSV plus Markdown) with automatic not-held-out flags from `trained_on`, and embed protocol, reference and package versions. Verify a test with a fake method declaring `designed: [BIDMC]` flags exactly that cell.
-- [ ] 4.6 Freeze the protocol: tag `protocol-v1` after 3.6, document the freeze rule in `sdnnbench/README.md`, and verify the harness refuses to write results whose config hash differs from the tagged version without a version bump.
+- [x] 4.1 Implement 120 s windowing with 80% reference coverage, plus whole-recording and 60 s sensitivity units. Verify a synthetic test (a 90 s recording yields no 120 s window) and a lab test (counts of kept windows are reported).
+- [x] 4.2 Implement the shared interval path: exclusions via `src.metrics.compute_rr_intervals`, the NN rule in one function applied to both reference and prediction, and removed fractions recorded. Verify unit tests for rule edge cases and for symmetry (the same function is called on both sides).
+- [x] 4.3 Implement subject-grouped 5-fold splits with the recorded seed via `src.splits.grouped_kfold`. Verify a test that no subject appears in two folds and that no public-row window can enter a training set.
+- [x] 4.4 Implement scoring: MAE with subject-cluster bootstrap CI, bias, limits of agreement, r, difference percentiles, counts, coverage, training-fold-mean fallback for abstentions, affine calibration, and paired-difference CIs. Verify against a hand-computed toy example and against the measured lab anchor (predict-the-mean MAE about 18 ms).
+- [x] 4.5 Implement table output (CSV plus Markdown) with automatic not-held-out flags from `trained_on`, and embed protocol, reference and package versions. Verify a test with a fake method declaring `designed: [BIDMC]` flags exactly that cell.
+- [x] 4.6 Freeze the protocol: tag `protocol-v1` after 3.6, document the freeze rule in `sdnnbench/README.md`, and verify the harness refuses to write results whose config hash differs from the tagged version without a version bump.
 
 ## 5. Baselines
 

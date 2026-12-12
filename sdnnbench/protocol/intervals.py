@@ -72,6 +72,32 @@ def nn_keep(rr, nn: dict | None = None) -> np.ndarray:
             & (np.abs(rr - med) <= nn["max_rel_deviation"] * med))
 
 
+@dataclass
+class Cleaned:
+    """Output of :func:`clean`: the intervals left after exclusions and which pass the NN rule."""
+
+    iv: Intervals
+    keep: np.ndarray
+
+    @property
+    def removed_fraction(self) -> float:
+        """Fraction of post-exclusion intervals the NN rule removed (NaN if none)."""
+        return float(1.0 - self.keep.mean()) if self.keep.size else float("nan")
+
+
+def clean(beats_ms, regions=(), nn: dict | None | bool = None) -> Cleaned:
+    """The one interval path for reference and prediction (task 4.2).
+
+    Exclusions (``src.metrics.compute_rr_intervals``, via :func:`intervals`), then the NN
+    rule over the whole concatenated series. ``nn=False`` keeps every interval (the
+    no-rule sensitivity analysis). Windowing happens after this, on the result.
+    """
+    iv = intervals(beats_ms, regions)
+    if nn is False:
+        return Cleaned(iv, np.ones(len(iv), dtype=bool))
+    return Cleaned(iv, nn_keep(iv.rr, None if nn is True else nn))
+
+
 def sdnn(rr) -> float:
     rr = np.asarray(rr, dtype=np.float64)
     return float(np.std(rr, ddof=1)) if rr.size >= 2 else float("nan")
